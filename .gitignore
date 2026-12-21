@@ -1,0 +1,43 @@
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.coverage*
+htmlcov/
+# Node and build artifacts
+node_modules/
+.vite/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+# Local state
+pgdata/
+*.log
+*.pid
+*.sqlite*
+*.dump
+.cache/
+.tmp/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
