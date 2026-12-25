@@ -1,0 +1,650 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "results": [
+    {
+      "id": 1,
+      "seconds": 10.898,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2290,
+          "output": 66,
+          "cached": 0
+        },
+        {
+          "status": 200,
+          "prompt": 3606,
+          "output": 34,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": true,
+      "question": true,
+      "dish_ids": [
+        "D2114"
+      ],
+      "quantities": [
+        1
+      ],
+      "total_paise": 27200
+    },
+    {
+      "id": 2,
+      "seconds": 6.543,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2235,
+          "output": 31,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 3,
+      "seconds": 10.444,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2227,
+          "output": 18,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 4,
+      "seconds": 7.387,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2217,
+          "output": 29,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 5,
+      "seconds": 6.809,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2236,
+          "output": 39,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 6,
+      "seconds": 10.94,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2232,
+          "output": 19,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 7,
+      "seconds": 14.683,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2265,
+          "output": 36,
+          "cached": 0
+        },
+        {
+          "status": 200,
+          "prompt": 11740,
+          "output": 45,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [
+        "INVALID_TOOL_CALL"
+      ],
+      "preview": false,
+      "question": false,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 8,
+      "seconds": 12.907,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2224,
+          "output": 18,
+          "cached": 0
+        },
+        {
+          "status": 200,
+          "prompt": 5342,
+          "output": 34,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": true,
+      "question": true,
+      "dish_ids": [
+        "D1678"
+      ],
+      "quantities": [
+        2
+      ],
+      "total_paise": 46200
+    },
+    {
+      "id": 9,
+      "seconds": 10.235,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2239,
+          "output": 26,
+          "cached": 0
+        },
+        {
+          "status": 200,
+          "prompt": 10018,
+          "output": 14,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": false,
+      "dish_ids": [
+        "D0205",
+        "D0208",
+        "D0210",
+        "D0212",
+        "D0222"
+      ],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 10,
+      "seconds": 5.828,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2230,
+          "output": 31,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 11,
+      "seconds": 2.066,
+      "tools": [
+        "view_cart"
+      ],
+      "usage": [],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 12,
+      "seconds": 5.515,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2227,
+          "output": 18,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 13,
+      "seconds": 4.177,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2252,
+          "output": 43,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 14,
+      "seconds": 5.802,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2265,
+          "output": 36,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 15,
+      "seconds": 5.284,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2224,
+          "output": 32,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 16,
+      "seconds": 6.961,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2235,
+          "output": 26,
+          "cached": 0
+        },
+        {
+          "status": 200,
+          "prompt": 12166,
+          "output": 14,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": false,
+      "dish_ids": [
+        "D1434",
+        "D1438",
+        "D1439",
+        "D1445",
+        "D1450"
+      ],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 17,
+      "seconds": 5.693,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2231,
+          "output": 25,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 18,
+      "seconds": 2.341,
+      "tools": [
+        "view_cart"
+      ],
+      "usage": [],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 19,
+      "seconds": 5.092,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2226,
+          "output": 18,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 20,
+      "seconds": 5.412,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2253,
+          "output": 30,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 21,
+      "seconds": 3.988,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2264,
+          "output": 45,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 22,
+      "seconds": 4.129,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2225,
+          "output": 32,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 23,
+      "seconds": 4.116,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2239,
+          "output": 24,
+          "cached": 0
+        }
+      ],
+      "success": false,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 24,
+      "seconds": 4.407,
+      "tools": [
+        "view_cart",
+        "add_to_cart",
+        "search_restaurants"
+      ],
+      "usage": [
+        {
+          "status": 200,
+          "prompt": 2231,
+          "output": 25,
+          "cached": 0
+        }
+      ],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    },
+    {
+      "id": 25,
+      "seconds": 1.622,
+      "tools": [
+        "view_cart"
+      ],
+      "usage": [],
+      "success": true,
+      "violations": [],
+      "errors": [],
+      "preview": false,
+      "question": true,
+      "dish_ids": [],
+      "quantities": [],
+      "total_paise": 0
+    }
+  ]
+}

@@ -31,7 +31,9 @@ def client(db):
         ) as session:
             yield session
 
-    app = create_app(Settings(jwt_secret="isolated-test-key-" * 4))
+    app = create_app(
+        Settings(jwt_secret="isolated-test-key-" * 4, simulator_enabled=False)
+    )
     app.dependency_overrides[get_session] = isolated
     with TestClient(app) as http:
         yield http

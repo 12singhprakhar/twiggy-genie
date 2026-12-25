@@ -7,8 +7,14 @@ def make_engine(settings: Settings) -> Engine:
     return create_engine(
         settings.database_url,
         pool_pre_ping=True,
+        pool_size=settings.pool_size,
+        max_overflow=settings.pool_overflow,
+        pool_recycle=300,
         pool_timeout=3,
-        connect_args={"connect_timeout": 3, "options": "-c statement_timeout=5000"},
+        connect_args={
+            "connect_timeout": settings.db_connect_timeout,
+            "prepare_threshold": None,
+        },
         hide_parameters=True,
     )
 

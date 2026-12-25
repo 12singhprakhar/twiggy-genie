@@ -52,6 +52,19 @@ cart_allergens = links("cart", "carts")
 user_allergens = links("user", "users")
 
 
+class Conversation(Created, Base):
+    __tablename__ = "conversations"
+    id: Mapped[Identity]
+    user_id: Mapped[UUID] = col(
+        sa.ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    history: Mapped[list] = col(JSONB, default=list)
+    context: Mapped[dict] = col(JSONB, default=dict)
+    pending: Mapped[str | None]
+    revision: Mapped[int] = col(default=0)
+    busy_until: Mapped[datetime | None] = col(sa.DateTime(timezone=True))
+
+
 class Allergen(Base):
     __tablename__ = "allergens"
     code: Mapped[str] = col(primary_key=True)
@@ -275,6 +288,7 @@ class Order(Created, Base):
     cart_id: Mapped[UUID] = col(sa.ForeignKey("carts.id"), unique=True)
     confirmation_id: Mapped[UUID] = col(unique=True)
     delivery_snapshot: Mapped[dict[str, Any]] = col(JSONB)
+    delivery_paise: Mapped[Money] = col(server_default="0")
     total_paise: Mapped[Money]
     eta_minutes: Mapped[int]
     status: Mapped[str]
@@ -293,6 +307,9 @@ class Order(Created, Base):
             ["confirmations.id", "confirmations.user_id", "confirmations.cart_id"],
         ),
         sa.CheckConstraint("total_paise>0 AND eta_minutes>0", name="positive"),
+        sa.CheckConstraint(
+            "delivery_paise>=0 AND delivery_paise<total_paise", name="delivery"
+        ),
         sa.CheckConstraint(f"status IN {STATES}", name="status"),
         sa.Index("ix_order_history", "user_id", "created_at"),
         sa.Index(
@@ -329,3 +346,11 @@ class OrderStatusEvent(Base):
         sa.CheckConstraint(f"status IN {STATES} AND sequence>0", name="event"),
         sa.UniqueConstraint("order_id", "status"),
     )
+
+
+class CartReceipt(Created, Base):
+    __tablename__ = "cart_receipts"
+    user_id: Mapped[UUID] = col(sa.ForeignKey("users.id"), primary_key=True)
+    request_id: Mapped[UUID] = col(primary_key=True)
+    digest: Mapped[str]
+    result: Mapped[dict[str, Any]] = col(JSONB)

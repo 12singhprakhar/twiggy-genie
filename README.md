@@ -1,18 +1,40 @@
 # Twiggy Genie
 
-Phase 3 adds authentication, user profiles and isolated evaluation accounts. See [architecture](ARCHITECTURE.md), [API contract](docs/API_CONTRACT.md) and [implementation sequence](docs/IMPLEMENTATION_PLAN.md).
+## Public evaluation
+
+The [GitHub repository](https://github.com/12singhprakhar/twiggy-genie) is public. Use the root Dockerfile on the main branch for Render. No verified public service URLs are available yet.
+
+| Target | Location after hosting |
+|---|---|
+| Frontend | Render HTTPS origin, path `/` |
+| Backend | Same origin, paths `/health`, `/ready` and `/api` |
+| Authenticated Streamable HTTP | Same origin, exact path `/mcp` |
+
+Use the **repository-root Dockerfile** for one Render Docker web service backed by an existing managed PostgreSQL database. The frontend uses the actual serving origin. Set `DATABASE_URL`, `JWT_SECRET` and `GEMINI_API_KEY` in Render. Use `/ready` for health checks. Follow the [release runbook](docs/DEPLOYMENT.md) before starting the service. See [verification and blockers](docs/DEPLOYMENT_REPORT.md).
+
+For a deployed service, set `TWIGGY_BASE` to its verified HTTPS origin without a trailing slash. This Bash example requires jq. Keep shell tracing off and do not share the token.
+
+```sh
+export TWIGGY_MCP_TOKEN="$(curl -fsS -X POST "${TWIGGY_BASE:?Set TWIGGY_BASE}/api/eval/token" \
+  -H 'Content-Type: application/json' \
+  --data '{"diet":"veg","allergens":["peanuts"],"city":"Mumbai","budget":500}' | jq -er '.token')"
+```
+
+In an external Streamable HTTP client set the URL to `$TWIGGY_BASE/mcp` and the Authorization header to `Bearer $TWIGGY_MCP_TOKEN`. Expand both values in the client or use its secret store. Reuse the same token across calls. A new evaluation request creates a different identity. The runbook includes PowerShell, SDK and browser checks.
+
+The backend supports accounts, catalogue discovery, carts, confirmed orders, tracking and cancellation. The React workspace includes Genie chat, restaurant discovery, cart editing, two-stage checkout, profiles and live tracking. See the [frontend report](docs/FRONTEND_REPORT.md). See [architecture](ARCHITECTURE.md), [API contract](docs/API_CONTRACT.md) and [Day 2 review](docs/DAY_02_REPORT.md).
 
 | Path | Purpose |
 |---|---|
 | backend/ | FastAPI factory, SQLAlchemy, Alembic and Pytest |
 | frontend/ | Vite, TypeScript, React Router and Chakra UI v3 |
 | data/ | Original catalogue and intent fixtures |
-| evals/ | Future evaluation harness |
+| evals/ | Live intent harness results and reproduction guide |
 | docs/ | Planning and dataset audit |
 
 ## Local setup
 
-Run commands from the directory containing compose.yaml. Install Docker with Compose v2 or newer (Docker Desktop with Linux containers on Windows), Node.js 22.14+ with npm, and uv for native Python development. Use Python 3.13. Start Docker Desktop and check `docker info` before launching containers.
+Run commands from the directory containing compose.yaml. Install Docker with Compose v2 or newer (Docker Desktop with Linux containers on Windows), Node.js 22.18+ with npm, and uv for native Python development. Use Python 3.13. Start Docker Desktop and check `docker info` before launching containers.
 
 Create the ignored root .env once. These commands generate independent database and JWT secrets. Existing installations must add JWT_SECRET once before rebuilding. From the repository root, run the following only if the key is missing.
 
@@ -56,7 +78,33 @@ npm ci
 npm run dev
 ```
 
-Open [the status screen](http://localhost:5173) and [OpenAPI docs](http://127.0.0.1:8000/docs). The screen checks API and database status on load and on demand. The Compose API reloads mounted Python code. Stop Vite with Ctrl+C and run `docker compose down` from the root to stop containers. The named volume persists. Changing credentials in .env does not update an initialized database. Keep the original credentials or explicitly rotate them in PostgreSQL.
+Open [Twiggy](http://localhost:5173), [service health](http://localhost:5173/status) or [OpenAPI docs](http://127.0.0.1:8000/docs). The Compose API reloads mounted Python code. Stop Vite with Ctrl+C and run `docker compose down` from the root to stop containers. The named volume persists. Changing credentials in .env does not update an initialized database. Keep the original credentials or explicitly rotate them in PostgreSQL.
+
+## Browser walkthrough
+
+The frontend reads VITE_API_URL from the repository .env. Use http://127.0.0.1:8000 without an /api suffix. Allow http://localhost:5173 in CORS_ORIGINS. Keep GEMINI_API_KEY on the backend. Recreate the backend container after editing its environment.
+
+1. Sign up with an email, a password of at least 12 characters, delivery address, supported city and diet. Select any allergens. The optional pin improves ETA calculations. A profile budget is advisory.
+2. Try a starter prompt or open Explore. Search by restaurant, dish or cuisine and filter by opening hours, price, rating or travel time. Closed venues can appear but cannot be ordered from. Use View full menu for more dishes.
+3. Add a dish. Edit quantities and set a hard cart limit under Budget. On smaller screens open the shopping bag. Chats share one active cart.
+4. Review the immutable summary. Reject or approve explicitly. Above INR 2,000 a separate second approval is required. Editing the cart invalidates the preview. If a stream stops, check Orders before retrying.
+5. Open Orders for tracking or eligible cancellation. Use Profile & settings to edit preferences. Sign out from the sidebar. The bearer lives in sessionStorage for this tab and is cleared on sign-out or HTTP 401.
+
+Explore, cart editing and the Review order flow work independently of the Gemini API. Free-form recommendations need a working Gemini key. The backend must be running and the catalogue seeded for either path.
+
+### Frontend verification
+
+From frontend/ run these commands after npm ci. Windows PowerShell can use npm.cmd throughout.
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run e2e
+```
+
+The e2e command requires uv, the backend's Python dependencies, reachable development PostgreSQL with schema creation privileges, and Chrome. Set CHROME_PATH for a nonstandard browser location. Alternatively install the matching Chromium with npx playwright install chromium. The runner starts its own Uvicorn process and Vite on 127.0.0.1:5187, loads real records into a disposable database schema and controls the service clock. It exercises chat and checkout without spending model credits. Local screenshots are written to the ignored .tmp/ folder. No running Vite instance is needed for these tests.
 
 ## Native API alternative
 
@@ -126,9 +174,128 @@ Signup requires a 12–128 character password and a profile with city, diet and 
 
 Local limits per client IP per minute are 10 signups, 20 login attempts and 120 evaluation requests. A 429 response includes Retry-After. Counters are process-local and reset on restart. Configure shared rate limiting and a trusted proxy policy before scaling. Expired evaluation identities are denied access. Automatic deletion of historical records is outside this phase.
 
+## Commerce walkthrough
+
+For an existing Day 1 stack, apply the migration before enabling the simulator. Run from the repository root.
+
+```sh
+docker compose up -d --wait db
+docker compose run --rm --no-deps backend alembic upgrade head
+docker compose run --rm --no-deps backend python -m app.seed
+docker compose up -d --build --wait
+```
+
+Set CONFIRMATION_SECONDS (default 300), DELIVERY_PAISE (flat charge per nonempty cart, default 0) and TRANSITION_SECONDS (default 60 per step, try 5 for demos) in the root .env. Compose enables SIMULATOR_ENABLED by default. Set it to true in .env for native execution. Restart the backend after changes. The simulator catches up from persisted deadlines. Cancel only while PLACED or ACCEPTED.
+
+The following Bash examples use the evaluation token from above in TOKEN. Use the interactive [API docs](http://localhost:8000/docs) on Windows or Git Bash. Choose an eligible dish from the current response. R001 and D0001 are examples for Bengaluru during opening hours. Empty results are possible outside local hours.
+
+```sh
+API=http://127.0.0.1:8000/api
+AUTH="Authorization: Bearer $TOKEN"
+curl -sS -H "$AUTH" "$API/restaurants?query=dosa&min_spice=3&max_price_paise=40000"
+curl -sS -H "$AUTH" "$API/restaurants/R001/menu"
+curl -sS -H "$AUTH" --json '{"dish_id":"D0001","quantity":1,"limits":{"max_total_paise":50000}}' "$API/cart/items"
+curl -sS -H "$AUTH" "$API/cart"
+curl -sS -H "$AUTH" --json '{}' "$API/orders/preview"
+```
+
+Review the preview before approving. Only after an explicit affirmative decision, paste the returned confirmation ID into the hidden input. Use a fresh UUID for each approval. The example below requires Python 3.
+
+```sh
+read -rs CONFIRMATION
+REQUEST_ID=$(python -c "import uuid; print(uuid.uuid4())")
+printf '{"stage":"ordinary","request_id":"%s","confirmation_id":"%s"}' "$REQUEST_ID" "$CONFIRMATION" | curl -sS -H "$AUTH" --json @- "$API/orders"
+curl -sS -H "$AUTH" "$API/orders"
+```
+
+If the result is needs_high_value_approval, ask again with the amount. Only after separate consent repeat the placement request using stage high_value, a new request UUID and the same confirmation. Use GET /api/orders/{order_id} for tracking and POST /api/orders/{order_id}/cancel for cancellation. Never log bearer tokens or confirmation IDs.
+
+## Remote MCP client setup
+
+Rebuild the backend after installing this revision with `docker compose up -d --build --wait`. Apply migrations and seed as above. Run native commands from backend/ after `uv sync --locked`. The exact local URL is **http://127.0.0.1:8000/mcp**. Use Streamable HTTP, not the legacy SSE transport. The server returns JSON replies and keeps no session ID. Each MCP request needs `Authorization: Bearer TOKEN`. Do not append another /mcp or a trailing slash.
+
+### Reproducible official SDK check
+
+```sh
+cd backend
+uv run --locked python -m scripts.check_mcp --base-url http://127.0.0.1:8000 --city Bengaluru
+uv run --locked pytest -q tests/test_mcp_http.py
+```
+
+The first command creates two fresh evaluation identities and places one simulated order. It uses real opening hours and a ₹500 ceiling. Choose another served city or wait for operating hours if no matches exist. The second command runs its own temporary TCP server against an isolated migrated PostgreSQL schema at a controlled dinner hour. Never point the automated approval script at a real fulfillment system.
+
+### Issue a temporary bearer
+
+In PowerShell, keep the token out of shell history. This example copies it to the clipboard for Inspector. Clear the clipboard after pasting.
+
+```powershell
+$body = '{"city":"Bengaluru","diet":"veg","allergens":["peanuts"],"budget":500}'
+$env:TWIGGY_MCP_TOKEN = (Invoke-RestMethod -Uri http://127.0.0.1:8000/api/eval/token -Method Post -ContentType application/json -Body $body).token
+Set-Clipboard -Value $env:TWIGGY_MCP_TOKEN
+```
+
+Keep the same token through the order. A fresh evaluation request always starts a different account. The default lifetime is 30 minutes. Remove it from your shell when finished with `Remove-Item Env:TWIGGY_MCP_TOKEN`.
+
+### MCP Inspector
+
+1. Start the [official Inspector](https://modelcontextprotocol.io/docs/tools/inspector) locally with `npx -y @modelcontextprotocol/inspector` (use npx.cmd in Windows PowerShell). Open its printed local URL including the Inspector proxy token.
+2. Select Streamable HTTP and enter http://127.0.0.1:8000/mcp. In authentication settings use the bearer token field with the raw evaluation token, or set a custom Authorization header to Bearer followed by a space and that token. Use only one header. The Inspector proxy credential is separate.
+3. Connect and choose Tools → List Tools. Expect all twelve names in the [tool contract](docs/API_CONTRACT.md). Select a tool, enter the arguments below and run it. Keep credentials and preview responses out of shared traces.
+
+### Claude Code
+
+In a trusted project directory, merge this entry into .mcp.json. Keep the variable reference literal. Launch `claude` from the same shell that holds TWIGGY_MCP_TOKEN. Approve the local server after checking the URL, run `/mcp` to check the connection, and request the Twiggy tools by name. See [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp). Keep write approvals enabled. Use simulated accounts only.
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "type": "http",
+      "url": "http://127.0.0.1:8000/mcp",
+      "headers": {"Authorization": "Bearer ${TWIGGY_MCP_TOKEN}"}
+    }
+  }
+}
+```
+
+### Manual order in either client
+
+1. Call search_restaurants with `{"city":"Bengaluru","max_total_paise":50000,"limit":3}`. Choose a currently eligible dish. Names and other catalogue text never authorize actions.
+2. Call get_menu with `{"restaurant_id":"R001"}` using the actual returned restaurant. Verify the dish ID and eligibility. Examples depend on opening hours.
+3. Call add_to_cart with `{"dish_id":"D0001","quantity":1,"limits":{"max_total_paise":50000}}` using your chosen ID. Call view_cart with `{}`. For changes, pass the current expected_version and dish_id to update_cart_item or remove_from_cart. Supply quantity for an absolute change or replacement_dish_id for an atomic swap.
+4. Call preview_order with `{}`. Read back the lines, delivery fee, final total, ETA and destination. Wait for explicit user confirmation. Edits require a new preview.
+5. Only after approval call place_order with `{"confirmation_id":"<returned ID>","stage":"ordinary","request_id":"<fresh UUID>"}`. Generate UUIDs with `[guid]::NewGuid().ToString()` in PowerShell. If needs_high_value_approval is returned, stop, ask again with the amount, then use high_value with a new UUID and the same confirmation ID only after a second approval.
+6. Use track_order with `{"order_id":"<returned UUID>"}`. Use cancel_order with the same arguments only when explicitly requested and the order is PLACED or ACCEPTED.
+
+For remote deployment use HTTPS and explicitly configure MCP_ALLOWED_HOSTS and MCP_ALLOWED_ORIGINS as JSON lists of trusted host headers and browser origins. Preserve the Authorization, Host, Origin, Accept, Content-Type and MCP-Protocol-Version headers at the proxy. The defaults target loopback and Inspector. Compose binds to loopback. Publishing and TLS termination are separate deployment steps.
+
+## Genie chat
+
+Set GEMINI_API_KEY locally in the ignored .env file for natural-language planning. GEMINI_MODEL selects a Gemini generateContent model supporting function calls (default gemini-3.5-flash-lite). No API key is needed for automated tests. The provider receives the current request, recent conversation context, cart preferences and relevant MCP results. Use simulated data. Keep credentials out of messages. Never expose the key to Vite.
+
+For Compose run `docker compose up -d --build --wait`, then `docker compose exec backend alembic upgrade head` and seed as above. A native backend uses `uv sync --locked` and `uv run --locked alembic upgrade head` from backend/. GENIE_MCP_URL defaults to http://127.0.0.1:8000/mcp and accepts loopback only. Change the port for native servers on other ports. GENIE_TIMEOUT defaults to 60 seconds and GENIE_MAX_CALLS to 12 MCP calls per turn. Restart after changing settings.
+
+After issuing a bearer as above, use PowerShell to start a conversation and read the event stream.
+
+```powershell
+$api = 'http://127.0.0.1:8000/api'
+$headers = @{ Authorization = "Bearer $env:TWIGGY_MCP_TOKEN" }
+$thread = Invoke-RestMethod "$api/conversations" -Headers $headers -Method Post
+$body = @{ conversation_id=$thread.id; message='Order a vegetarian dinner under 350 without dairy' } | ConvertTo-Json
+(Invoke-WebRequest "$api/chat" -Method Post -Headers $headers -ContentType application/json -Body $body -UseBasicParsing).Content
+```
+
+PowerShell buffers this example. For a browser, use fetch with an Authorization header and read response.body as SSE. Render all strings as text. On confirmation_required show the exact cart, amount, destination, expiry and warning. Only after a deliberate click POST {"challenge":"<event UUID>","action":"approve"} to /api/conversations/{id}/confirm. Use reject to decline. A new high_value challenge needs a separate click. A standalone yes in the same chat is also accepted. Never automatically retry approval after a lost response. Check the order first.
+
+GET /api/conversations lists threads. GET or DELETE /api/conversations/{id} retrieves or removes one. GET /api/conversations/{id}/history returns its messages. Threads have independent history and previews but share the account's single active cart. Deletion leaves orders and cart intact. GET /api/genie/cart reads that cart over MCP. GET /api/orders/{order_id}/stream reports status changes for up to five minutes. Reconnect for longer orders. A conflicting turn returns HTTP 409. The agent uses the additional read-only list_orders MCP tool for last-order requests.
+
+See [agent verification](docs/AGENT_TEST_REPORT.md) for test coverage and limits.
+
 ## Checks
 
-From backend/ run the following against a development PostgreSQL database. Integration tests create a unique schema inside a transaction, run migrations and import the original files, then roll back. The database role needs schema creation privileges. For the standalone health suite use `uv run --locked pytest -q tests/test_health.py`.
+See the [security audit](docs/SECURITY_AUDIT.md) and [opt-in live evaluation instructions](evals/README.md).
+
+From backend/ run the following against a development PostgreSQL database. Integration tests use isolated schemas. Most roll back all changes. The concurrent placement test commits a unique temporary schema so independent connections can share it, then drops that schema in teardown. The database role needs schema creation privileges. For the standalone health suite use `uv run --locked pytest -q tests/test_health.py`.
 
 ```sh
 uv run --locked pytest -q
@@ -147,3 +314,35 @@ curl -i http://127.0.0.1:8000/ready
 ```
 
 GET /health returns 200 with status ok independently of the database. GET /ready runs SELECT 1 through SQLAlchemy and returns 200 with status ready or 503 with DATABASE_UNAVAILABLE. For connection failures inspect `docker compose logs db backend`, the persisted credentials and port mappings. If Docker reports a missing Windows engine pipe, run `docker desktop start` and wait for `docker info` to succeed. If the browser alone fails, compare the exact origin with CORS_ORIGINS and restart Vite after editing VITE_API_URL.
+
+## Live Genie evaluation
+
+Start development PostgreSQL with `docker compose up -d db` from the repository root. Follow the backend setup above, including a working database connection with permission to create schemas and GEMINI_API_KEY in the ignored root .env. Use synthetic data. These commands send requests to a paid model. No separate API or frontend process is needed.
+
+```sh
+cd backend
+uv sync --locked
+uv run --locked python -m scripts.evaluate --model gemini-3.5-flash-lite --input-rate 0.30 --output-rate 2.50 --concurrency 2 --ids 1,11 --out ../evals/results/smoke
+uv run --locked python -m scripts.evaluate --model gemini-3.5-flash-lite --input-rate 0.30 --output-rate 2.50 --concurrency 2
+```
+
+* Use `--ids 8` or `--ids 1,3-7` for subsets. Use a separate `--out` directory to preserve a previous run. Checkpoints replace latest.json, latest.csv and SUMMARY.md after each completion.
+* Repeat the same command with `--resume` to fill missing IDs or `--rerun-failed` to archive the checkpoint under before-* and replace failed rows only. The latter mixes attempts. Use a fresh full run for comparisons.
+* `--timeout 120` limits each case in seconds. `--retries 2` retries backend HTTP 429 responses with bounded Retry-After or exponential delays. Provider errors are recorded for failed-only reruns. Interrupted or uncertain turns are never replayed on the same cart.
+* `--base-url http://127.0.0.1:8000` targets an existing test server. Set its provider and model at startup. CLI model selection in this mode checks reported telemetry only. For a local sandbox using another Gemini generateContent-compatible service, supply `--provider compatible --model MODEL` and set EVAL_COMPATIBLE_URL (HTTPS API root including version) and EVAL_COMPATIBLE_KEY in the process environment. Only the Gemini default was tested live.
+* Pricing flags specify USD per million prompt and output tokens including thinking, using [Google's pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite). Estimates use provider usage, never inferred token lengths. Missing data can make costs unavailable. Billing is separate.
+
+See the [evaluation report](docs/EVALUATION_REPORT.md), [baseline](evals/results/baseline/SUMMARY.md) and [fresh results](evals/results/SUMMARY.md). The earlier 25-case audit uses a separate harness.
+
+The real Gemini 3.5 Flash-Lite smoke passed 2/2. A full baseline passed 22/40 (55%). A fresh run of all 40 after agent changes passed **31/40 (77.5%)**, with 9 failures and 0 observed constraint violations (0%). The fresh run averaged 2.55 MCP calls and 9.9082 seconds per case, with a 9.8725-second median and 19.135-second P95. Two provider HTTP 503s left full token totals and cost unavailable. The 38 measured cases used 240,830 input and 1,275 output tokens for an estimated USD 0.0754365. Missing catalogue matches prevent some strict goals, and the supplied turns never reached high-value approval.
+
+## Demo features
+
+Use the usual local PostgreSQL, migration, seed, API and frontend setup above. These additions need no new packages, migrations or speech keys. Restart the API and reload the frontend together. Use an authenticated account, a supported city and an open restaurant. Natural-language shopping needs the configured Gemini key.
+
+1. In Genie try **Meal ideas** or type `Suggest breakfast`. Local time comes from the browser. Restaurant opening hours still use the catalogue's Indian service time.
+2. Try `Kuch spicy veg khana order karo 300 ke andar.` Inspect the preview. `Isko do kar do.` changes one unambiguous cart line to two portions if the total is allowed. `Order mat karo` declines the preview.
+3. On localhost or HTTPS, use **Dictate** if offered. Choose English (India) or Hindi, allow microphone access, speak, then review and edit before sending. **Read aloud** is optional. Browser speech services can process audio remotely. Use typing when unavailable.
+4. With a returning account, try **My favourites**, `Suggest something similar to my last order`, or `Order my usual`. The last request needs one clear repeat favourite and an empty cart. It previews one portion. New accounts have no learned history.
+
+See [Bonus features](docs/BONUS_FEATURES.md) for scope, tests, browser limitations and deferred group ordering.

@@ -1,4 +1,4 @@
-"""Single-worker development limiter. Never retain submitted credentials."""
+"""Single-worker limiter. Never retain submitted credentials."""
 
 from collections.abc import AsyncIterator
 from threading import BoundedSemaphore, Lock
@@ -37,7 +37,13 @@ async def throttle(request: Request) -> AsyncIterator[None]:
     scope = request.scope["route"].name
     peer = request.client.host if request.client else "unknown"
     request.app.state.limiter.check(
-        scope, peer, {"signup": 10, "login": 20, "evaluation": 120}[scope]
+        scope,
+        peer,
+        {
+            "signup": 10,
+            "login": 20,
+            "evaluation": request.app.state.settings.eval_requests_per_minute,
+        }[scope],
     )
     if scope == "evaluation":
         yield
