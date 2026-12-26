@@ -169,3 +169,37 @@ def test_permission_diagnostic():
     details = serve.diagnose(OperationalError(None, None, error))
     assert details["reason"] == "insufficient_privileges"
     assert "private-value" not in str(details)
+
+
+def test_authorized_vercel_origin():
+    origin = "https://frontend-fixture.vercel.app"
+    cfg = production(cors_origins=[origin])
+    with TestClient(create_app(cfg), base_url="https://demo.example.org") as client:
+        for path, method in [
+            ("/api/auth/login", "POST"),
+            ("/api/cart", "GET"),
+            ("/api/profile", "PATCH"),
+            ("/api/chat", "POST"),
+            ("/api/orders/example/stream", "GET"),
+            ("/mcp", "POST"),
+        ]:
+            headers = {
+                "Origin": origin,
+                "Access-Control-Request-Method": method,
+                "Access-Control-Request-Headers": "authorization,content-type",
+            }
+            result = client.options(path, headers=headers)
+            assert result.status_code == 200
+            assert result.headers["access-control-allow-origin"] == origin
+            headers["Origin"] = "https://other-fixture.vercel.app"
+            assert client.options(path, headers=headers).status_code == 403
+        for allowed in (origin, "https://demo.example.org"):
+            res = client.get("/health", headers={"Origin": allowed})
+            assert res.status_code == 200
+            assert res.headers["access-control-allow-origin"] == allowed
+        assert (
+            client.get(
+                "/health", headers={"Host": "frontend-fixture.vercel.app"}
+            ).status_code
+            == 400
+        )

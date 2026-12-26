@@ -1,5 +1,6 @@
 import { useState, useEffect, useSyncExternalStore } from "react";
-import { Routes, Route, Link, Navigate } from "react-router";
+import { Routes, Route, Link, Navigate, useLocation } from "react-router";
+import { BackendReady } from "./BackendReady";
 import { Eye, EyeOff, ArrowRight, ShieldCheck } from "lucide-react";
 import { api, explain, session, setToken } from "./session";
 import { StatusPage } from "./Status";
@@ -259,6 +260,7 @@ function subscribe(fn: () => void) {
   return () => window.removeEventListener("session", fn);
 }
 export function App() {
+  const { pathname } = useLocation();
   const signed = useSyncExternalStore(subscribe, session);
   const [expired, setExpired] = useState(false);
   useEffect(() => {
@@ -271,7 +273,7 @@ export function App() {
       window.removeEventListener("session", reset);
     };
   }, []);
-  return (
+  const routes = (
     <Routes>
       <Route
         path="/status"
@@ -308,5 +310,10 @@ export function App() {
         }
       />
     </Routes>
+  );
+  return pathname === "/status" ? (
+    routes
+  ) : (
+    <BackendReady>{routes}</BackendReady>
   );
 }

@@ -1,6 +1,4 @@
-export const base = (
-  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? window.location.origin : "http://127.0.0.1:8000")
-).replace(/\/+$/, "");
+export const base = import.meta.env.VITE_API_URL.replace(/\/+$/, "");
 
 export const api = {
   async probe(
@@ -8,6 +6,7 @@ export const api = {
     signal: AbortSignal,
   ): Promise<boolean> {
     const response = await fetch(base + path, {
+      redirect: "error",
       signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
       cache: "no-store",
     });

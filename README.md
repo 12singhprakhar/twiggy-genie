@@ -50,6 +50,40 @@ uv run --locked python -m scripts.check_deployment --base-url https://twiggy-gen
 
 The production service uses the repository-root Dockerfile. For Render Postgres use the External Database URL with verified TLS. See [release instructions](docs/DEPLOYMENT.md#render-postgres-startup).
 
+## Independent frontend on Vercel
+
+The verified public links above remain on Render. This optional deployment serves only the React app on Vercel. FastAPI, PostgreSQL, authentication, chat streaming, MCP and the order simulator stay on Render.
+
+### Vercel project settings
+
+Import `12singhprakhar/twiggy-genie` in Vercel, using the [monorepo root directory settings](https://vercel.com/docs/monorepos). Use the following settings for this frontend project.
+
+| Setting | Value |
+|---|---|
+| Framework Preset | Vite |
+| Root Directory | `frontend` |
+| Production branch | `deploy/vercel-frontend` |
+| Node.js | 22.x or newer, at least 22.18 |
+| Install Command | `npm ci` |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+| Production environment variable | `VITE_API_URL=https://twiggy-genie-x82s.onrender.com` |
+
+Vercel may select main during import. Under **Settings → Environments → Production → Branch Tracking**, save `deploy/vercel-frontend` and create a deployment from that branch. Verify the source branch in deployment details before using the production domain. See [Vercel's branch settings](https://vercel.com/docs/git#production-branch).
+
+Enter the bare HTTPS origin without `/api` or `/mcp`. Redeploy after changing it because [Vite embeds public variables at build time](https://vite.dev/guide/env-and-mode). Never copy the root .env, JWT_SECRET, DATABASE_URL, GEMINI_API_KEY or other credentials into Vercel. Production builds read the frontend environment. The root Dockerfile explicitly sets VITE_API_URL to / to retain its combined Render frontend. The standalone build defaults to the existing Render API if the variable is omitted.
+
+The [Vercel SPA rewrite](https://vercel.com/docs/frameworks/frontend/vite) in frontend/vercel.json sends browser routes such as /orders and /profile to index.html. Authenticated requests, chat and order streams go directly to the configured backend. No Vercel functions or API proxy are required.
+
+### Authorize the frontend on Render
+
+1. Copy the stable production origin from Vercel **Settings → Domains**. Use HTTPS, with no path or trailing slash. Do not use a per-commit preview URL.
+2. Open the existing Render web service's **Environment** page. Set `CORS_ORIGINS` to a JSON array of exact origins. For example, replace the placeholder in `["https://YOUR-PROJECT.vercel.app"]` with the real production origin. Preserve any existing authorized entries. Never use a wildcard.
+3. Save the environment change and redeploy the existing Render service from its existing branch. Keep PUBLIC_HOST, GENIE_MCP_URL, the database and all backend secrets unchanged. The backend uses CORS_ORIGINS for both preflight and origin validation. Render's own origin stays allowed automatically. The Vercel domain is a browser origin, not a backend host.
+4. Open the production domain in a fresh browser and sign in again. Session storage is scoped to each origin. Refresh /profile and /orders directly, verify requests target the Render origin, and confirm the OPTIONS response allows the exact production origin. Send a chat message, check text/event-stream delivery, edit the cart, review and reject a preview, and check tracking. Verify the original Render app and authenticated /mcp still work before replacing published links.
+
+During initial startup the browser checks GET /ready, shows a warm-up message if delayed, then offers a manual retry and /status after 90 seconds. Only readiness probes retry. If checkout is interrupted, inspect the cart and order history before deciding whether to submit a new action. A persistent 403 or browser CORS error usually means the specific origin is missing from Render's allowlist.
+
 ## Project overview
 
 The backend supports accounts, catalogue discovery, carts, confirmed orders, tracking and cancellation. The React workspace includes Genie chat, restaurant discovery, cart editing, two-stage checkout, profiles and live tracking. See the [frontend report](docs/FRONTEND_REPORT.md). See [architecture](ARCHITECTURE.md), [API contract](docs/API_CONTRACT.md) and [Day 2 review](docs/DAY_02_REPORT.md).
@@ -91,7 +125,7 @@ if [ ! -e .env ]; then
 fi
 ```
 
-The root .env is shared by Compose, backend settings and Vite. Only expose public values under VITE_ names. POSTGRES_DB, POSTGRES_USER and POSTGRES_PASSWORD are required. POSTGRES_HOST and POSTGRES_PORT select the native database address. Compose always connects internally to db on 5432. CORS_ORIGINS is a JSON array of exact browser origins. LOG_LEVEL accepts DEBUG, INFO, WARNING or ERROR. VITE_API_URL is the browser-facing API base. Restart affected services after edits.
+The root .env is shared by Compose, backend settings and the local Vite development server. Only expose public values under VITE_ names. POSTGRES_DB, POSTGRES_USER and POSTGRES_PASSWORD are required. POSTGRES_HOST and POSTGRES_PORT select the native database address. Compose always connects internally to db on 5432. CORS_ORIGINS is a JSON array of exact browser origins. LOG_LEVEL accepts DEBUG, INFO, WARNING or ERROR. VITE_API_URL is the browser-facing API base. Restart affected services after edits.
 
 ## Start the stack
 

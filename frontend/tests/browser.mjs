@@ -49,8 +49,28 @@ try {
       }
     };
   });
-  await page.goto("http://127.0.0.1:5187/");
+  // Simulate an unavailable backend before allowing the real cross-origin check.
+  const coldRequests = [];
+  const observe = (request) => {
+    if (request.url().startsWith(process.env.VITE_API_URL + "/"))
+      coldRequests.push([request.method(), new URL(request.url()).pathname]);
+  };
+  page.on("request", observe);
+  await page.route("**/ready", (route) =>
+    route.fulfill({
+      status: 503,
+      headers: { "Access-Control-Allow-Origin": "http://127.0.0.1:5187" },
+      json: { status: "starting" },
+    }),
+  );
+  await page.goto("http://127.0.0.1:5187/orders");
+  await page.getByText(/Waking up Twiggy/).waitFor();
+  await page.unroute("**/ready");
   await button("Sign in").waitFor();
+  page.off("request", observe);
+  assert.ok(coldRequests.length >= 2);
+  for (const request of coldRequests)
+    assert.deepEqual(request, ["GET", "/ready"]);
   await page.evaluate(() => document.fonts.ready);
   await snap("signin");
   await page.getByRole("link", { name: "Create account" }).click();
