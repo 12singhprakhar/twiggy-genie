@@ -10,11 +10,30 @@ Use one Docker web service and an existing managed PostgreSQL database. The repo
 4. Enter the secrets below in Render Environment. Do not put them in Docker build arguments, Vite variables, Git, screenshots or support messages. Avoid importing the local .env. Render supplies the hostname and port. The only public listener binds to 0.0.0.0. See [Render web services](https://render.com/docs/web-services), [runtime variables](https://render.com/docs/environment-variables) and [health check host selection](https://render.com/docs/health-checks).
 5. Deploy the approved revision. Check the seed counts and wait for readiness. Copy the exact HTTPS origin shown by Render into TWIGGY_BASE without a trailing slash. Run the checks below before distributing links. The frontend uses that origin, with no URL guessing or second frontend deployment.
 
+## Render Postgres startup
+
+1. In the existing Render Postgres database, open **Info → Connections** and copy the **External Database URL**. Keep the full DNS name and encoded credentials intact. The [Render Postgres connection guide](https://render.com/docs/postgresql-creating-connecting) documents that internal certificates are self-signed and do not support verify-full. Twiggy requires certificate chain and hostname verification. It rejects the short internal dpg-* hostname before connecting. Never infer an external hostname from a region or disable verification.
+2. Check [outbound IP ranges](https://render.com/docs/outbound-ip-addresses) under the web service's **Connect → Outbound**. If external database access is restricted, allow those ranges on the database's Networking page, preserving other required rules. These ranges may be shared. Avoid opening the database to the entire internet.
+3. In the web service's **Environment**, replace DATABASE_URL with the external URL as one secret value. Remove any Blueprint or environment group mapping that would restore the internal URL. Keep JWT_SECRET stable and GEMINI_API_KEY private. Do not override the Docker command or PORT. Save and deploy the reviewed main revision. There is no render.yaml in this repository. Deployment uses the root Dockerfile and dashboard settings.
+4. Inspect the ordered startup JSON events. The last stage before failed identifies the failing operation. A port scan after a failed release is expected because Uvicorn binds only after commit. Do not start a second server, bypass release or reset the database.
+
+| Last stage or reason | Follow-up |
+|---|---|
+| settings / render_internal_tls | Replace the short internal URL with the External Database URL. |
+| settings / invalid_settings | Check the required settings below, including the JWT minimum length, HTTPS origins and bare hostname. |
+| connect / tls_verification_failed | Check the full external DNS name, trust chain and CA bundle. Keep verify-full. |
+| connect / authentication_failed or access_denied | Check the active database user, URL encoding and authorized web service IP ranges. |
+| connect / dns_failed, connection_timeout, connection_refused, connection_limit, database_starting | Check DNS, network allowlist, database status and connection quota. Initial transient failures get three total attempts with one- and two-second delays. |
+| release_lock, migrate, schema_check or seed | Check SQLSTATE, blocked sessions, migration head, schema ownership and permissions. The application checks all mapped tables before seeding. Missing catalogue files fail the image build. |
+| commit | Inspect database health and persisted revision before retrying. The application never automatically repeats a release transaction after a write. |
+
+Logs contain stage labels, exception class, a fixed diagnostic category and SQLSTATE when available. Share only these fields. Never send database URLs, raw driver errors or secrets. The Docker build checks the CA bundle, catalogue files and frontend entrypoint as the runtime user.
+
 ## Configuration
 
 | Setting | Value or purpose |
 |---|---|
-| DATABASE_URL | Required secret. Provider PostgreSQL URI with percent-encoded credentials and a DNS hostname. postgres, postgresql and postgresql+psycopg schemes are supported. |
+| DATABASE_URL | Required secret. For Render Postgres use the External Database URL. Use a single DNS hostname and percent-encoded credentials. postgres, postgresql and postgresql+psycopg schemes all use psycopg 3. |
 | JWT_SECRET | Required stable random secret, at least 32 characters. Generate privately with a password manager. Rotation invalidates sessions and pending approvals. JWT uses HS256 and fixed issuer and audience. |
 | GEMINI_API_KEY | Required server-side Gemini generateContent key. Set billing and usage caps before exposing evaluation. |
 | GEMINI_MODEL | Defaults to gemini-3.5-flash-lite. Confirm model access in the project. |

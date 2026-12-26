@@ -1,5 +1,13 @@
 # Deployment report
 
+## Render startup incident — 26 December 2026
+
+The owner reported a successful build and a pre-bind OperationalError with Render's internal PostgreSQL URL. The original catch in backend/app/serve.py hid the failing stage. The application requires verify-full, which the [internal Render endpoint does not support](https://render.com/docs/postgresql-creating-connecting). This is a confirmed configuration incompatibility. The original exception details and live Render account were unavailable. A successful public deployment remains unverified.
+
+The revised image failed before connection for a synthetic short Render internal hostname with reason render_internal_tls. With an untrusted self-signed PostgreSQL certificate on a test hostname, it reproduced OperationalError at connect with reason tls_verification_failed. No tables were written and test credentials were absent from captured output. With the test issuer explicitly trusted and hostname verification enabled, the same image completed revision 0005, served health and readiness, and passed local SSE and official MCP checkout checks. After restart, 120 restaurants, 3,000 dishes, four synthetic accounts and one simulated order persisted. The order progressed from PLACED to DELIVERED. No production database was modified. See [required configuration change](DEPLOYMENT.md#render-postgres-startup).
+
+## Earlier release preparation
+
 **Public release blocked.** GitHub returned public visibility and default branch main for [12singhprakhar/twiggy-genie](https://github.com/12singhprakhar/twiggy-genie). The repository and the hosted application have separate release steps. No public deployment or paid provisioning was performed.
 
 ## Local release evidence

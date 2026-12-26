@@ -20,4 +20,6 @@ COPY data/ /srv/data/
 COPY --from=web /web/dist /srv/web
 ENV APP_ENV=production WEB_DIST=/srv/web SIMULATOR_ENABLED=true PORT=10000
 USER 10001:10001
+RUN test -s /etc/ssl/certs/ca-certificates.crt && test -r /etc/ssl/certs/ca-certificates.crt \
+    && for file in /srv/data/restaurants.json /srv/data/restaurants.csv /srv/data/dishes.json /srv/data/dishes.csv /srv/web/index.html; do test -s "$file" && test -r "$file" || exit 1; done
 CMD ["python", "-m", "app.serve"]

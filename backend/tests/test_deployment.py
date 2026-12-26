@@ -1,10 +1,12 @@
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy.exc import OperationalError
 
+from app import serve
 from app.config import Settings
 from app.main import create_app
 
@@ -72,3 +74,98 @@ def test_production_boundary(tmp_path: Path):
         with patch.object(client.app.state.engine, "connect") as conn:
             conn.return_value.__enter__.return_value.scalar.return_value = False
             assert client.get("/ready").status_code == 503
+
+
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+psycopg"])
+def test_render_external_url(scheme):
+    s = production(
+        DATABASE_URL=f"{scheme}://user:pass%40word@dpg-example-a.region-postgres.render.com/catalog"
+    )
+    assert s.database_url.password == "pass@word"
+    assert s.database_url.drivername == "postgresql+psycopg"
+    assert s.database_url.query["sslmode"] == "verify-full"
+
+
+def test_internal_url_diagnostic(capsys):
+    with (
+        patch.object(
+            serve,
+            "Settings",
+            side_effect=lambda: production(
+                DATABASE_URL="postgresql://private:private-value@dpg-example-a/catalog"
+            ),
+        ),
+        patch.object(serve, "release") as release,
+        pytest.raises(SystemExit) as failure,
+    ):
+        serve.main()
+    assert failure.value.code == 1
+    release.assert_not_called()
+    log = capsys.readouterr().err
+    assert "render_internal_tls" in log and "External Database URL" in log
+    assert not any(
+        value in log
+        for value in (
+            "private",
+            "dpg-example",
+            "test-only",
+            "postgresql://",
+            "Traceback",
+        )
+    )
+
+
+def test_transient_connection_retry(capsys):
+    engine = Mock()
+    failure = OperationalError(
+        None, None, RuntimeError("connection refused secret-value")
+    )
+    engine.connect.side_effect = [failure, failure, Mock()]
+    with patch.object(serve.time, "sleep") as sleep:
+        assert serve.connect(engine)
+        assert [entry.args for entry in sleep.call_args_list] == [(1,), (2,)]
+    assert "secret-value" not in capsys.readouterr().err
+    engine.connect.side_effect = failure
+    engine.reset_mock()
+    with patch.object(serve.time, "sleep"), pytest.raises(OperationalError):
+        serve.connect(engine)
+    assert engine.connect.call_count == 3
+
+
+def test_no_retry_or_bind_on_certificate_error(capsys):
+    engine = Mock()
+    engine.connect.side_effect = OperationalError(
+        None, None, RuntimeError("certificate verify failed private-value")
+    )
+    with (
+        patch.object(serve, "Settings", return_value=production()),
+        patch.object(serve, "make_engine", return_value=engine),
+        patch.object(serve.uvicorn, "run") as run,
+        pytest.raises(SystemExit),
+    ):
+        serve.main()
+    engine.connect.assert_called_once()
+    run.assert_not_called()
+    log = capsys.readouterr().err
+    assert "tls_verification_failed" in log and "private-value" not in log
+
+
+def test_missing_tables_stop_seed():
+    with (
+        patch.object(serve, "make_engine"),
+        patch.object(serve.command, "upgrade"),
+        patch.object(serve, "inspect") as inspector,
+        patch.object(serve, "seed") as seed,
+        pytest.raises(RuntimeError, match="Incomplete schema"),
+    ):
+        inspector.return_value.get_table_names.return_value = []
+        serve.release(production())
+    seed.assert_not_called()
+
+
+def test_permission_diagnostic():
+    error = RuntimeError("private-value")
+    error.sqlstate = "42501"
+    details = serve.diagnose(OperationalError(None, None, error))
+    assert details["reason"] == "insufficient_privileges"
+    assert "private-value" not in str(details)

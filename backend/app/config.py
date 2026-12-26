@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL, make_url
 from sqlalchemy.exc import ArgumentError
@@ -127,6 +128,15 @@ class Settings(BaseSettings):
             ):
                 raise ValueError("Expected a PostgreSQL connection URL")
             if self.app_env == "production":
+                # Render's private dpg-* host uses a self-signed certificate.
+                # Never guess a region, rewrite credentials or relax verification.
+                if re.fullmatch(r"dpg-[a-z0-9-]+", url.host, re.IGNORECASE):
+                    raise PydanticCustomError(
+                        "render_internal_tls",
+                        "Render internal PostgreSQL cannot use verify-full. Set DATABASE_URL to the External Database URL.",
+                    )
+                if "host" in url.query or "hostaddr" in url.query:
+                    raise ValueError("Use one PostgreSQL host in the URL authority")
                 if url.query.get("sslmode", "verify-full") not in {
                     "require",
                     "verify-full",

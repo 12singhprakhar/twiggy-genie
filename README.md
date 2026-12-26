@@ -2,6 +2,8 @@
 
 ## Public evaluation
 
+**Render Postgres** — Set `DATABASE_URL` to the **External Database URL** from the existing database, with its complete DNS hostname. The internal endpoint uses a self-signed certificate incompatible with this application's mandatory `verify-full` policy. See [Render startup troubleshooting](docs/DEPLOYMENT.md#render-postgres-startup) for network access and diagnostics.
+
 The [GitHub repository](https://github.com/12singhprakhar/twiggy-genie) is public. Use the root Dockerfile on the main branch for Render. No verified public service URLs are available yet.
 
 | Target | Location after hosting |
