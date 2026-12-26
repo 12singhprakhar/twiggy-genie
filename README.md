@@ -1,28 +1,56 @@
 # Twiggy Genie
 
-## Public evaluation
+**[Open Twiggy Genie](https://twiggy-genie-x82s.onrender.com/) · [Backend health](https://twiggy-genie-x82s.onrender.com/health) · [Database readiness](https://twiggy-genie-x82s.onrender.com/ready)**
 
-**Render Postgres** — Set `DATABASE_URL` to the **External Database URL** from the existing database, with its complete DNS hostname. The internal endpoint uses a self-signed certificate incompatible with this application's mandatory `verify-full` policy. See [Render startup troubleshooting](docs/DEPLOYMENT.md#render-postgres-startup) for network access and diagnostics.
+**Authenticated MCP endpoint** — `https://twiggy-genie-x82s.onrender.com/mcp`
 
-The [GitHub repository](https://github.com/12singhprakhar/twiggy-genie) is public. Use the root Dockerfile on the main branch for Render. No verified public service URLs are available yet.
+**REST API base** — `https://twiggy-genie-x82s.onrender.com/api`
 
-| Target | Location after hosting |
-|---|---|
-| Frontend | Render HTTPS origin, path `/` |
-| Backend | Same origin, paths `/health`, `/ready` and `/api` |
-| Authenticated Streamable HTTP | Same origin, exact path `/mcp` |
+**Submission readiness — PASS on 26 December 2026.** The deployed service passed the official SDK smoke test and a headless Chrome checkout. All eight mandatory MCP tools were exercised successfully. Anonymous MCP calls returned 401 as expected. The live Gemini request streamed recommendations, and a high-value checkout required a second approval. See the [final submission report](docs/FINAL_SUBMISSION_REPORT.md) and [deployment evidence](docs/DEPLOYMENT_REPORT.md).
 
-Use the **repository-root Dockerfile** for one Render Docker web service backed by an existing managed PostgreSQL database. The frontend uses the actual serving origin. Set `DATABASE_URL`, `JWT_SECRET` and `GEMINI_API_KEY` in Render. Use `/ready` for health checks. Follow the [release runbook](docs/DEPLOYMENT.md) before starting the service. See [verification and blockers](docs/DEPLOYMENT_REPORT.md).
+## Get a public evaluation token
 
-For a deployed service, set `TWIGGY_BASE` to its verified HTTPS origin without a trailing slash. This Bash example requires jq. Keep shell tracing off and do not share the token.
+POST to `/api/eval/token` with a synthetic profile. Budget is in whole rupees. The JSON response has a single `token` field. Each request creates a fresh identity, so reuse one bearer for the entire cart and order flow. The following commands capture the value without printing it. Keep command tracing off.
 
-```sh
-export TWIGGY_MCP_TOKEN="$(curl -fsS -X POST "${TWIGGY_BASE:?Set TWIGGY_BASE}/api/eval/token" \
-  -H 'Content-Type: application/json' \
-  --data '{"diet":"veg","allergens":["peanuts"],"city":"Mumbai","budget":500}' | jq -er '.token')"
+**PowerShell**
+
+```powershell
+$env:TWIGGY_BASE = 'https://twiggy-genie-x82s.onrender.com'
+$body = '{"diet":"veg","allergens":["peanuts"],"city":"Mumbai","budget":500}'
+$env:TWIGGY_MCP_TOKEN = (Invoke-RestMethod -Method Post -Uri "$env:TWIGGY_BASE/api/eval/token" -ContentType 'application/json' -Body $body).token
 ```
 
-In an external Streamable HTTP client set the URL to `$TWIGGY_BASE/mcp` and the Authorization header to `Bearer $TWIGGY_MCP_TOKEN`. Expand both values in the client or use its secret store. Reuse the same token across calls. A new evaluation request creates a different identity. The runbook includes PowerShell, SDK and browser checks.
+**Bash with curl and jq**
+
+```bash
+export TWIGGY_BASE='https://twiggy-genie-x82s.onrender.com'
+TWIGGY_MCP_TOKEN="$(curl -fsS -X POST "$TWIGGY_BASE/api/eval/token" \
+  -H 'Content-Type: application/json' \
+  --data '{"diet":"veg","allergens":["peanuts"],"city":"Mumbai","budget":500}' | jq -er '.token')"
+export TWIGGY_MCP_TOKEN
+```
+
+## Connect MCP Inspector
+
+1. Run `npx -y @modelcontextprotocol/inspector` locally. Use `npx.cmd` on Windows if needed. Open the local URL it prints and retain the Inspector proxy credential separately.
+2. Choose **Streamable HTTP** through the Inspector proxy. Enter exactly `https://twiggy-genie-x82s.onrender.com/mcp`. Do not append a slash or a second path segment.
+3. Use the raw evaluation token in the bearer field, **or** one custom header named `Authorization` with value `Bearer <token>`. Replace the placeholder with the actual value. PowerShell users can copy it with `Set-Clipboard -Value $env:TWIGGY_MCP_TOKEN` and clear the clipboard after pasting. Never put credentials in a URL.
+4. Connect and select **Tools → List Tools**. Expect 12 tools. Start with `view_cart` and `{}`. Run `search_restaurants` with `{"city":"Mumbai","max_total_paise":50000,"limit":3}`. Use returned IDs, preview the exact cart and obtain explicit approval before placing any simulated order.
+5. Disconnect and clear the token with `Remove-Item Env:TWIGGY_MCP_TOKEN` or `unset TWIGGY_MCP_TOKEN`. Keep preview credentials private. See the [official Inspector guide](https://modelcontextprotocol.io/docs/tools/inspector).
+
+## Reproduce the public check
+
+From the repository root with uv installed, run the following only against this simulator. It creates fresh evaluation users and places one simulated order. Catalogue availability varies with India time.
+
+```sh
+cd backend
+uv sync --locked
+uv run --locked python -m scripts.check_deployment --base-url https://twiggy-genie-x82s.onrender.com --city Mumbai --allow-simulated-order
+```
+
+The production service uses the repository-root Dockerfile. For Render Postgres use the External Database URL with verified TLS. See [release instructions](docs/DEPLOYMENT.md#render-postgres-startup).
+
+## Project overview
 
 The backend supports accounts, catalogue discovery, carts, confirmed orders, tracking and cancellation. The React workspace includes Genie chat, restaurant discovery, cart editing, two-stage checkout, profiles and live tracking. See the [frontend report](docs/FRONTEND_REPORT.md). See [architecture](ARCHITECTURE.md), [API contract](docs/API_CONTRACT.md) and [Day 2 review](docs/DAY_02_REPORT.md).
 
@@ -212,7 +240,7 @@ curl -sS -H "$AUTH" "$API/orders"
 
 If the result is needs_high_value_approval, ask again with the amount. Only after separate consent repeat the placement request using stage high_value, a new request UUID and the same confirmation. Use GET /api/orders/{order_id} for tracking and POST /api/orders/{order_id}/cancel for cancellation. Never log bearer tokens or confirmation IDs.
 
-## Remote MCP client setup
+## Local MCP client setup
 
 Rebuild the backend after installing this revision with `docker compose up -d --build --wait`. Apply migrations and seed as above. Run native commands from backend/ after `uv sync --locked`. The exact local URL is **http://127.0.0.1:8000/mcp**. Use Streamable HTTP, not the legacy SSE transport. The server returns JSON replies and keeps no session ID. Each MCP request needs `Authorization: Bearer TOKEN`. Do not append another /mcp or a trailing slash.
 
@@ -238,7 +266,7 @@ Set-Clipboard -Value $env:TWIGGY_MCP_TOKEN
 
 Keep the same token through the order. A fresh evaluation request always starts a different account. The default lifetime is 30 minutes. Remove it from your shell when finished with `Remove-Item Env:TWIGGY_MCP_TOKEN`.
 
-### MCP Inspector
+### Local MCP Inspector
 
 1. Start the [official Inspector](https://modelcontextprotocol.io/docs/tools/inspector) locally with `npx -y @modelcontextprotocol/inspector` (use npx.cmd in Windows PowerShell). Open its printed local URL including the Inspector proxy token.
 2. Select Streamable HTTP and enter http://127.0.0.1:8000/mcp. In authentication settings use the bearer token field with the raw evaluation token, or set a custom Authorization header to Bearer followed by a space and that token. Use only one header. The Inspector proxy credential is separate.
@@ -275,7 +303,7 @@ For remote deployment use HTTPS and explicitly configure MCP_ALLOWED_HOSTS and M
 
 Set GEMINI_API_KEY locally in the ignored .env file for natural-language planning. GEMINI_MODEL selects a Gemini generateContent model supporting function calls (default gemini-3.5-flash-lite). No API key is needed for automated tests. The provider receives the current request, recent conversation context, cart preferences and relevant MCP results. Use simulated data. Keep credentials out of messages. Never expose the key to Vite.
 
-For Compose run `docker compose up -d --build --wait`, then `docker compose exec backend alembic upgrade head` and seed as above. A native backend uses `uv sync --locked` and `uv run --locked alembic upgrade head` from backend/. GENIE_MCP_URL defaults to http://127.0.0.1:8000/mcp and accepts loopback only. Change the port for native servers on other ports. GENIE_TIMEOUT defaults to 60 seconds and GENIE_MAX_CALLS to 12 MCP calls per turn. Restart after changing settings.
+For Compose run `docker compose up -d --build --wait`, then `docker compose exec backend alembic upgrade head` and seed as above. A native backend uses `uv sync --locked` and `uv run --locked alembic upgrade head` from backend/. GENIE_MCP_URL defaults to the loopback /mcp endpoint on PORT (8000 locally). In production the configured public HTTPS hostname is also allowed. Keep PORT aligned with the server listener. GENIE_TIMEOUT defaults to 60 seconds and GENIE_MAX_CALLS to 12 MCP calls per turn. Restart after changing settings.
 
 After issuing a bearer as above, use PowerShell to start a conversation and read the event stream.
 
